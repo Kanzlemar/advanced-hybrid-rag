@@ -120,3 +120,27 @@ def test_query_rejects_empty_question():
     }
     response = client.post("/query", json=payload)
     assert response.status_code == 422
+
+
+def test_delete_document_evicts_registered_pipeline():
+    _PIPELINE_REGISTRY.clear()
+    mock_pipe = object.__new__(RAGPipeline)
+    mock_pipe.doc_id = "doc_test_delete"
+    mock_pipe.document_path = "data/financial_report.pdf"
+    mock_pipe.metrics = {"document_pages": 1, "chunks_created": 2}
+    _PIPELINE_REGISTRY["doc_test_delete"] = mock_pipe
+
+    response = client.delete("/documents/doc_test_delete")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["doc_id"] == "doc_test_delete"
+    assert data["evicted"] is True
+    assert "doc_test_delete" not in _PIPELINE_REGISTRY
+    assert client.get("/documents").json() == []
+
+
+def test_delete_document_returns_404_for_unknown_doc_id():
+    _PIPELINE_REGISTRY.clear()
+    response = client.delete("/documents/nonexistent_doc")
+    assert response.status_code == 404
+    assert "not found" in response.json()["detail"].lower()

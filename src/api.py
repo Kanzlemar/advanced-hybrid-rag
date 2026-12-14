@@ -110,6 +110,12 @@ class DocumentInfo(BaseModel):
     chunks: int
 
 
+class DocumentEvictionResponse(BaseModel):
+    doc_id: str
+    evicted: bool
+    detail: str
+
+
 def _get_or_create_pipeline(doc_id: str | None, doc_path: str | None) -> RAGPipeline:
     if doc_id and doc_id in _PIPELINE_REGISTRY:
         return _PIPELINE_REGISTRY[doc_id]
@@ -159,6 +165,21 @@ def list_documents():
             )
         )
     return docs
+
+
+@app.delete("/documents/{doc_id}", response_model=DocumentEvictionResponse)
+def delete_document(doc_id: str):
+    if doc_id not in _PIPELINE_REGISTRY:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Document '{doc_id}' not found in pipeline registry.",
+        )
+    _PIPELINE_REGISTRY.pop(doc_id)
+    return DocumentEvictionResponse(
+        doc_id=doc_id,
+        evicted=True,
+        detail=f"Document '{doc_id}' evicted from pipeline registry.",
+    )
 
 
 @app.post("/upload", response_model=DocumentInfo)
